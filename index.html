@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ku">
+<head>
+<meta charset="UTF-8">
+<title>سیستەمی گۆڕینی دۆلار و دینار</title>
+<style>
+body{font-family:system-ui;background:#f4f4f4;padding:15px}
+.box{max-width:520px;margin:auto;background:#fff;padding:15px;border-radius:10px}
+input,select,button{width:100%;padding:10px;margin:6px 0;font-size:16px}
+button{background:#4CAF50;color:#fff;border:none;border-radius:6px}
+table{width:100%;border-collapse:collapse;margin-top:15px}
+th,td{border:1px solid #ccc;padding:6px;text-align:center}
+.green{color:green;font-weight:bold}
+.red{color:red;font-weight:bold}
+.del{background:red;color:#fff;border:none;padding:5px;border-radius:5px}
+</style>
+</head>
+
+<body>
+<div class="box">
+<h2>سیستەمی کرین / فرۆشتنی دۆلار</h2>
+
+<select id="type">
+  <option value="buy">کرینی دۆلار</option>
+  <option value="sell">فرۆشتنی دۆلار</option>
+</select>
+
+<input id="usd" type="number" placeholder="بڕی USD">
+<input id="rate" type="number" placeholder="نرخی ١٠٠ دۆلار (IQD)">
+
+<button onclick="add()">تۆمارکردن</button>
+
+<h3>کۆی گشتی قازانج / زەرەر: <span id="total">0</span></h3>
+
+<table>
+<thead>
+<tr>
+<th>❌</th>
+<th>قازانج/زەرەر</th>
+<th>نرخ</th>
+<th>USD</th>
+<th>جۆر</th>
+<th>بەروار</th>
+</tr>
+</thead>
+<tbody id="list"></tbody>
+</table>
+</div>
+
+<script>
+let trades=[];
+let stack=[]; // FIFO
+
+function add(){
+  let type=typeEl().value;
+  let usd=+usdEl().value;
+  let rate=+rateEl().value;
+  if(!usd||!rate) return alert("خانەکان پڕ بکە");
+
+  let profit=0;
+  let remain=usd;
+
+  if(stack.length){
+    while(remain>0 && stack.length){
+      let prev=stack[0];
+      let used=Math.min(prev.usd,remain);
+
+      if(type==="sell"){
+        // فرۆشتن
+        profit+=(rate-prev.rate)*(used/100);
+      }else{
+        // کرین
+        profit+=(prev.rate-rate)*(used/100);
+      }
+
+      prev.usd-=used;
+      remain-=used;
+      if(prev.usd===0) stack.shift();
+    }
+  }
+
+  stack.push({usd,rate,type});
+  trades.push({type,usd,rate,profit,date:new Date().toISOString().split("T")[0]});
+  render();
+}
+
+function render(){
+  let t=0;
+  list().innerHTML="";
+  trades.forEach((x,i)=>{
+    t+=x.profit;
+    list().innerHTML+=`
+    <tr>
+      <td><button class="del" onclick="del(${i})">✖</button></td>
+      <td class="${x.profit<0?'red':'green'}">${x.profit.toLocaleString()}</td>
+      <td>${x.rate}</td>
+      <td>${x.usd}</td>
+      <td>${x.type==="buy"?"کرین":"فرۆشتن"}</td>
+      <td>${x.date}</td>
+    </tr>`;
+  });
+  total().innerText=t.toLocaleString();
+}
+
+function del(i){
+  trades.splice(i,1);
+  rebuild();
+}
+
+function rebuild(){
+  stack=[];
+  trades.forEach(t=>{
+    t.profit=0;
+    let r=t.usd;
+    while(r>0 && stack.length){
+      let p=stack[0];
+      let u=Math.min(p.usd,r);
+      t.profit+=(t.type==="sell"?(t.rate-p.rate):(p.rate-t.rate))*(u/100);
+      p.usd-=u; r-=u;
+      if(p.usd===0) stack.shift();
+    }
+    stack.push({usd:t.usd,rate:t.rate,type:t.type});
+  });
+  render();
+}
+
+const typeEl=()=>document.getElementById("type");
+const usdEl=()=>document.getElementById("usd");
+const rateEl=()=>document.getElementById("rate");
+const list=()=>document.getElementById("list");
+const total=()=>document.getElementById("total");
+</script>
+</body>
+</html>
